@@ -1,43 +1,50 @@
-# Simple workflow for deploying static content to GitHub Pages
-name: Deploy static content to Pages
-
+name: Publish AlmatyTrans
 on:
-  # Runs on pushes targeting the default branch
   push:
-    branches: ["main"]
-
-  # Allows you to run this workflow manually from the Actions tab
+    branches: [main]
   workflow_dispatch:
-
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
   contents: read
   pages: write
   id-token: write
-
-# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
-# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
 concurrency:
-  group: "pages"
+  group: pages
   cancel-in-progress: false
-
 jobs:
-  # Single deploy job since we're just deploying
   deploy:
+    runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
+      url: ${{ steps.publish.outputs.page_url }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/checkout@v6
+      - uses: actions/configure-pages@v5
+        id: pages
+      - name: Prepare site
+        env:
+          BASE: ${{ steps.pages.outputs.base_path }}
+        run: |
+          mkdir -p site
+          if test -f AlmatyTrans.zip; then
+            unzip -q AlmatyTrans.zip -d site
+          else
+            routes=(kk kk/multimodal kk/warehouse kk/rail kk/privacy kk/road kk/air kk/customs)
+            mkdir -p site/assets site/ru
+            cp favicon.svg site/
+            cp hero.jpg site/assets/
+            cp index.html site/ru/
+            cp 'index (1).html' site/index.html
+            for i in "${!routes[@]}"; do
+              dir="site/${routes[i]}"
+              mkdir -p "$dir"
+              cp "index ($((i+2))).html" "$dir/index.html"
+            done
+          fi
+          test -s site/index.html
+          find site -name '*.html' -exec sed -i -E "s~(href=\"/)(kk|ru)/~href=\"${BASE}/\\2/~g" {} +
+      - uses: actions/upload-pages-artifact@v4
         with:
-          # Upload entire repository
-          path: '.'
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: publish
+
